@@ -1,113 +1,166 @@
 # TenIO Collaborative Draw
 
-Real-time multiplayer collaborative drawing application built with **TenIO 1.0.0** (Java 21 authoritative server) and **LibGDX 1.14.2** (shared Desktop LWJGL3 + Web TeaVM client), backed by **H2** with a MySQL-portable persistence layer.
+A collaborative drawing app powered by **TenIO Core 1.1.0**, the **TenIO Java Client SDK 1.0.0** and **LibGDX 1.14.2**. Draw together from the desktop client or a browser, with shared rooms, pen/eraser tools, bucket fill, owner-controlled clearing and H2 persistence.
 
-## Documentation
+## Demo
 
-- [Architecture Guide](docs/ARCHITECTURE.md) — system design, TenIO threading model, canvas synchronization, concurrency invariants, and persistence.
-- [Wire Protocol Specification](docs/PROTOCOL.md) — TenIO binary framing (TCP / UDP / WebSocket), opcodes, payload keys, chunked snapshots, and error codes.
-- [Audit & Verification Report](docs/AUDIT_REPORT.md) — automated test matrix, issues found & fixed, resource audit, and known limitations.
+![TenIO Draw demo: collaborative drawing across desktop and browser clients](docs/tenio_draw_demo_20261129.gif)
 
-## Project Structure
+[Watch the demo on YouTube](https://youtu.be/_4BLv9Fzpa4)
 
-```text
-tenio-draw/
-├── pom.xml              # Multi-module Maven parent (Java 21, Checkstyle, JUnit 5)
-├── checkstyle.xml       # Strict Java style rules (explicit braces, no star imports, <=120 cols)
-├── docs/                # Architecture, protocol specification, and audit report
-├── shared/              # Zero-dependency protocol (WireCodec), deterministic CanvasRasterizer, RleCodec, models
-├── server/              # TenIO 1.0.0 server (TCP:8032, WS:8033, UDP:20004), PBKDF2 auth, H2/MySQL persistence
-├── client-core/         # Shared LibGDX 1.14.2 UI (zero external assets), PredictedCanvasController, screens
-├── client-desktop/      # Desktop LWJGL3 launcher + TCP/UDP transport
-└── client-web/          # Web TeaVM launcher + binary WebSocket transport + static webapp builder
-```
+The demo brings desktop and browser clients into shared drawing rooms, with real-time canvas synchronization, local stroke prediction, reconciliation and token-based reconnection. Desktop networking uses the official Java SDK over TCP/UDP; the TeaVM browser client uses native WebSocket networking with the SDK's Zero codec.
 
-## Core Features
+## TenIO projects
 
-- **Drawing Tools**: Pen (5 brush size presets), 24-color Palette, Eraser, Paint Bucket (iterative scanline flood fill), and owner-authorized Clear Canvas with confirmation dialog.
-- **Multiplayer Synchronization**: Real-time collaborative drawing with client-side prediction, remote stroke interpolation, server reconciliation, duplicate detection, UDP packet-loss recovery (`OP_SYNC_REQ`), and chunked CRC32-verified snapshots.
-- **Presence & Rooms**: Unique active display names (no account registration), public and PBKDF2-protected private rooms, room browser with live player counts, connected-user list showing each user's active tool and color, and automatic token-authenticated reconnection.
-- **Zero External Assets**: All UI panels, buttons, borders, color swatches, and cursors are generated programmatically via LibGDX `Pixmap` / `Texture` and built-in `BitmapFont`.
+TenIO Draw is a practical application of the TenIO framework and its Java client SDK. Explore the source, framework modules and runnable examples:
 
-## Networking Overview
+| Project | Description |
+| --- | --- |
+| [TenIO Draw](https://github.com/tengames/tenio-draw) | This collaborative drawing demo: authoritative Java server, LibGDX desktop client and TeaVM browser client. |
+| [TenIO](https://github.com/congcoi123/tenio) | Main framework repository and entry point for the TenIO ecosystem. |
+| [TenIO Core](https://github.com/congcoi123/tenio-core) | Multiplayer server runtime: networking, players, rooms, events, client commands, scheduling and profiles. Draw uses version **1.1.0**. |
+| [TenIO Common](https://github.com/congcoi123/tenio-common) | Shared framework utilities and data serialization, including Zero and MessagePack containers. |
+| [TenIO Engine](https://github.com/congcoi123/tenio-engine) | Game development utilities, including entity/component systems, state machines and steering behaviors. |
+| [TenIO Java Client SDK](https://github.com/congcoi123/tenio-java-client-sdk) | Standalone Java client SDK with manually registered event listeners, data containers and networking. Draw uses version **1.0.0**. The repository also includes client tools. |
+| [TenIO Examples](https://github.com/congcoi123/tenio-examples) | Runnable examples covering transports, server events, client commands, profiles and framework integration. |
 
-| Traffic | Desktop Client | Web Client |
-|---|---|---|
-| Login, Reconnect, Heartbeat | TCP (`:8032`) | WebSocket Binary (`:8033`) |
-| Room Create / Join / Leave / Presence | TCP (`:8032`) | WebSocket Binary (`:8033`) |
-| Client → Server Draw Operations | TCP (`:8032`) | WebSocket Binary (`:8033`) |
-| Server → Client Draw Broadcasts | **UDP** (`:20004`, via TenIO `prioritizedUdp()`) | WebSocket Binary (`:8033`) |
-| Clear Canvas, Op Sync, Chunked Snapshots | TCP (`:8032`, reliable) | WebSocket Binary (`:8033`) |
+## Build and run
 
-## Prerequisites
+Use **JDK 21** and **Maven 3.9+**. Maven resolves **TenIO Core 1.1.0** and **TenIO Java Client SDK 1.0.0** from Maven Central. The published SDK JAR is a dependency of the clients.
 
-- **Java 21+** and **Maven 3.9+**
-- Local TenIO `1.0.0` artifacts (`tenio-common` PR #56 and `tenio-core` PR #94 on branch `feature/TE-X_Audit`) installed in `~/.m2`:
+Run commands below from the **TenIO Draw repository root**:
 
 ```sh
-mvn -f /Users/a0/w/ten/tenio-common/pom.xml -Dgpg.skip=true -DskipTests -Dmaven.javadoc.skip=true install
-mvn -f /Users/a0/w/ten/tenio-core/pom.xml -Dgpg.skip=true -DskipTests -Dmaven.javadoc.skip=true install
+mvn clean install
 ```
 
-## Build, Test & Run
+### Run in IntelliJ IDEA
 
-### 1. Build, Validate Checkstyle, Test & Install All Modules
+Open the root `pom.xml` as a Maven project and reload Maven dependencies. Set **Project SDK**, **Maven Runner JRE**, and each application run configuration to **JDK 21**.
+
+Open **Run → Edit Configurations → + → Application** and create these configurations:
+
+| Configuration | Main class | Use classpath of module |
+| --- | --- | --- |
+| Draw Server | `com.tenio.draw.server.DrawServerApplication` | Module from `server/pom.xml` (`tenio-draw-server`) |
+| Draw Desktop | `com.tenio.draw.desktop.DesktopLauncher` | Module from `client-desktop/pom.xml` (`tenio-draw-client-desktop`) |
+| Build Web | `com.tenio.draw.web.WebBuildTool` | Module from `client-web/pom.xml` (`tenio-draw-client-web`) |
+
+For each configuration, set **Working directory** to the TenIO Draw repository root, for example `C:\Users\x\Documents\GitHub\tenio-draw`. Use `$PROJECT_DIR$` when this repository is the IntelliJ project root. Keep **Build** enabled under **Before launch**.
+
+**Draw Server:** leave **Program arguments** empty to load the bundled `configuration.draw.xml`. To use an external configuration, enter `server/src/main/resources/configuration.draw.xml` as the first program argument; quote paths containing spaces. Run one server and wait for the `DRAW SERVER READY` log before connecting clients.
+
+**Draw Desktop:** leave **Program arguments** empty. On macOS, add `-XstartOnFirstThread` under **VM options**. Start the client and connect to `localhost:8032`; the SDK registers UDP on port `20004` after login.
+
+### Run multiple desktop clients in IntelliJ
+
+1. Edit the **Draw Desktop** configuration.
+2. Open **Modify options** and enable **Allow multiple instances**.
+3. Apply the settings and run **Draw Desktop** again for each additional window. Each instance runs in its own JVM.
+4. Log in with a different display name in each window, such as `Alice` and `Bob`.
+5. Create a room in the first window and join that room from the others.
+
+See IntelliJ's [Application configuration reference](https://www.jetbrains.com/help/idea/run-debug-configuration-java-application.html) for the run options.
+
+Keep multiple instances disabled for **Draw Server** with the default configuration: another server would compete for the same ports and H2 database file. To distinguish client run tabs, duplicate the desktop configuration and name the copies `Draw Desktop — Alice` and `Draw Desktop — Bob`.
+
+### Build and open the web client
+
+In IntelliJ, run the **Build Web** configuration listed above. It compiles the browser entry point `com.tenio.draw.web.WebLauncher` into JavaScript. **Run `WebBuildTool` on the JVM; `WebLauncher` runs in the browser.** Running `WebLauncher` as a Java application causes `UnsatisfiedLinkError: Window.current()`.
+
+Alternatively, after `mvn clean install`, build the browser bundle from the repository root:
 
 ```sh
-cd /Users/a0/w/ten/tenio-draw
-mvn test install
-```
-
-This runs Checkstyle across all 5 modules, executes all unit, concurrency, H2 persistence, and live TCP/UDP/WebSocket integration tests, and packages shaded JARs for `server` and `client-desktop`.
-
-### 2. Start the Authoritative TenIO Server
-
-```sh
-java -jar server/target/tenio-draw-server.jar server/src/main/resources/configuration.xml
-```
-
-Default ports (configured in `server/src/main/resources/configuration.xml`):
-- **TCP**: `8032`
-- **WebSocket**: `8033`
-- **UDP**: `20004`
-
-### 3. Launch the Desktop Client (LWJGL3)
-
-```sh
-# macOS (requires -XstartOnFirstThread for LWJGL3)
-java -XstartOnFirstThread -jar client-desktop/target/tenio-draw-desktop.jar
-
-# Linux / Windows
-java -jar client-desktop/target/tenio-draw-desktop.jar
-```
-
-Connect using host `localhost` and port `8032` (pre-filled by default).
-
-### 4. Build & Serve the Web Client (TeaVM)
-
-```sh
-cd /Users/a0/w/ten/tenio-draw
 mvn -pl client-web compile exec:java -Dexec.mainClass=com.tenio.draw.web.WebBuildTool
 ```
 
-This compiles the shared LibGDX + WebSocket client into `client-web/target/webapp/webapp/` (`index.html` + `app.js`). Serve it with any static HTTP server:
+With no build-tool arguments, the generated site is written to `client-web/target/webapp/webapp/`, containing `index.html`, `app.js`, and assets. Rebuild the bundle after changing client code. The builder includes LibGDX's bundled default font (`lsans-15.fnt` and `lsans-15.png`) as classpath assets; no manual font download is needed. After updating the builder, rebuild the bundle and hard-refresh the browser (`Ctrl+F5`) to replace cached JavaScript.
+
+Start the Draw server separately. In a terminal at the repository root, serve the generated site:
 
 ```sh
-python3 -m http.server 8080 -d client-web/target/webapp/webapp
+python -m http.server 8080 --directory client-web/target/webapp/webapp
 ```
 
-Open `http://localhost:8080` in a browser and connect to `localhost` on port `8033` (pre-filled by default).
+On Windows, `py` can replace `python` if the Python launcher is installed. Leave this command running, open **http://localhost:8080**, and connect to **localhost:8033**. Port `8080` serves the web files; port `8033` is the Draw server's WebSocket connection. Build Web generates files; it does not start the Draw server or an HTTP server.
 
-## Database & MySQL Migration Path
+Use separate tabs/windows and unique display names for additional browser clients. Desktop and web clients can join the same room. HTTPS pages use WSS and need a matching TLS-enabled server or proxy. The browser adapter uses native WebSocket networking and the SDK Zero codec.
 
-By default, the server uses embedded **H2** (`jdbc:h2:file:./data/teniodraw;MODE=MySQL;DATABASE_TO_LOWER=TRUE`) and applies versioned SQL migrations from `server/src/main/resources/db/migration/V1__init_schema.sql`.
+### Run packaged server and desktop clients
 
-To switch to **MySQL**:
-1. Add `com.mysql:mysql-connector-j` to `server/pom.xml`.
-2. Update `<Extension>` in `server/src/main/resources/configuration.xml`:
-   ```xml
-   <Property name="db-jdbc-url">jdbc:mysql://localhost:3306/teniodraw?useSSL=false&amp;serverTimezone=UTC</Property>
-   <Property name="db-username">draw_user</Property>
-   <Property name="db-password">your_password</Property>
-   ```
-3. No domain, service, or repository code changes are required.
+After `mvn clean install`:
+
+```sh
+java -jar server/target/tenio-draw-server.jar
+java -jar client-desktop/target/tenio-draw-desktop.jar
+```
+
+Run these in separate terminals. Add `-XstartOnFirstThread` before `-jar` for the desktop client on macOS. The server defaults to its bundled Draw XML independently of the working directory. To supply an external XML:
+
+```sh
+java -jar server/target/tenio-draw-server.jar server/src/main/resources/configuration.draw.xml
+```
+
+## Commands and room ordering
+
+Every authenticated request uses `@ClientCommand`, resolved by `DrawClientCommandPolicy`. Login, token reconnection and UDP registration remain connection lifecycle events because they establish the authenticated player and transport first. There is no `EventReceivedMessageFromPlayer` gameplay dispatcher.
+
+| Command | Code | Execution | Per-player requests/second | Burst |
+| --- | ---: | --- | ---: | ---: |
+| Heartbeat | 4 | INLINE | 2 | 2 |
+| List rooms | 10 | SESSION | 2 | 4 |
+| Create room | 12 | SESSION | 1 | 2 |
+| Join room | 13 | SESSION | 2 | 4 |
+| Leave room | 14 | SESSION | 2 | 2 |
+| Select tool | 20 | ROOM | 10 | 20 |
+| Pen / eraser segment | 30 | INLINE | 120 | 180 |
+| Synchronize canvas | 33 | ROOM | 3 | 3 |
+| Bucket fill | 35 | ROOM | 1 | 1 |
+| Clear canvas | 36 | ROOM | 1 | 1 |
+
+Pen/eraser segments and heartbeats use INLINE execution. Fill, clear, tool updates and recovery use Core's room lane with mailbox capacity 256. Room membership operations use SESSION execution. The canvas lock assigns one authoritative order across inline and queued operations. Each room additionally accepts **one fill or clear per second in total**, shared across players and both bulk command types. Only the owner can clear. Fill/clear requests sent as stroke commands are rejected, so the high-frequency command cannot bypass these limits.
+
+Room-ID validation is declared explicitly by room-dependent commands through `requiresCurrentRoom()`. It does not inspect `@ClientCommand.execution`, so INLINE drawing receives the same stale-room protection as ROOM commands.
+
+## Important server logs
+
+INFO logs record player login/disconnection/reconnection, room creation/join/leave, rejected room joins, and successful canvas fill/clear operations. Canvas action logs include the player, room and committed sequence. Passwords, authentication tokens, drawing payloads, individual pen segments, heartbeats and routine synchronization polls are not logged at INFO.
+
+Client code uses the SDK's `DataMap` and `DataArray` directly. Desktop networking uses `TenioClient`; the browser WebSocket adapter uses the SDK `ZeroCodec` with Zero payloads. There are no application-owned wire containers, serializers, or SDK conversion wrappers. Shared canvas/model code remains independent of the SDK.
+
+## Prediction and synchronization
+
+- A pen or eraser segment is predicted only after the transport accepts it locally. SDK and browser sends report backpressure; queued requests are never discarded to make space for newer requests.
+- The server assigns one increasing room sequence. Clients deduplicate and reorder broadcasts before updating their authoritative buffers, then reconcile remaining local predictions over those pixels.
+- Remote strokes retain short visual interpolation. Completing interpolation restores the exact integer-rasterized canvas so presentation cannot change the final drawing.
+- Bucket fill and clear are applied after server confirmation and broadcast reliably over TCP/WebSocket. Pen/eraser broadcasts prefer UDP on registered desktop sessions, with Core's reliable fallback.
+- Missing UDP sequences trigger recovery after a short gap. A periodic reliable sync also finds a lost final update when no later broadcast arrives. Lost recovery responses are retried.
+- Sync responses acknowledge the client-operation barrier. Once all operations through that server sequence have arrived, predictions rejected by validation, admission or rate limiting are retired as well.
+- Old deltas fall back to bounded, chunked RLE snapshots. Decoding and CRC validation complete before replacing the verified canvas. Live updates newer than the snapshot are replayed afterward.
+- Event processing, outstanding predictions, reordering and snapshot buffers are bounded. Reconnection replaces stale transport callbacks and restores the room with a fresh snapshot.
+
+The lobby shows rejected sends and transport errors instead of retrying refresh recursively. Refresh retrieves the current room directory; creating a room joins its creator automatically. If a request was not sent because the connection is busy, wait for the connection to recover before retrying.
+
+**Disconnect** stops automatic reconnection but retains the recovery token in memory. Connecting again with the same host, port and display name resumes the retained player and room without resetting drawing operation IDs. A different endpoint or name starts a fresh login. If the retained player has expired or the server restarted, the client retries fresh login once. Another client without that token still cannot take an existing display name; closing or reloading the application loses the in-memory token.
+
+The canvas renders underneath the Scene2D UI. Clear confirmation stays visible and modal above the canvas; Cancel or Escape closes it without sending a request. Only confirming Clear sends the rate-limited ROOM command.
+
+## Project layout
+
+| Module | Responsibility |
+| --- | --- |
+| `shared` | Protocol constants, indexed canvas, deterministic rasterizer and RLE codec |
+| `server` | Core command handlers, authentication, room/canvas services and persistence |
+| `client-core` | LibGDX screens, bounded event pump, prediction and reconciliation |
+| `client-desktop` | LWJGL3 launcher and official SDK adapter |
+| `client-web` | TeaVM launcher and browser WebSocket adapter |
+
+The default configuration runs without monitoring or metrics profiles. Add `monitor` or `metrics` explicitly if needed. Application heartbeats run every 15 seconds; the supplied server configuration expires a main connection after 60 seconds without reliable inbound activity. UDP keepalive cannot keep a dead TCP connection alive.
+
+## Persistence
+
+The default H2 database is stored under `data/teniodraw`. A Core-managed `@Scheduled` persistence job saves dirty snapshots every five seconds and on clear/empty-room transitions. Snapshot compression and database writes run on the database worker rather than the room command lane. Repositories and SQL migrations are under `server`.
+
+For MySQL, add `com.mysql:mysql-connector-j` to the server dependencies and set `db-jdbc-url`, `db-username` and `db-password` under `<Extension><Properties>` in the XML. Room passwords are stored as salted PBKDF2 hashes.
+
+See the [architecture](docs/ARCHITECTURE.md) and [wire protocol](docs/PROTOCOL.md) for implementation details.

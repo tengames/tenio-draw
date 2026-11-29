@@ -1,6 +1,6 @@
 package com.tenio.draw.client.net;
 
-import com.tenio.draw.shared.protocol.WireMap;
+import com.tenio.client.data.DataMap;
 
 /**
  * Platform-specific transport abstraction.
@@ -10,23 +10,45 @@ import com.tenio.draw.shared.protocol.WireMap;
  */
 public interface NetworkTransport {
 
-  /** Initiates an asynchronous connection to the drawing server. */
-  void connect(String host, int port, TransportListener listener);
+    /**
+     * Initiates an asynchronous connection to the drawing server.
+     */
+    void connect(String host, int port, TransportListener listener);
 
-  /** Sends a message over the reliable channel (TCP on Desktop, WebSocket on Web). */
-  void sendReliable(WireMap message);
+    /**
+     * Queues a message over TCP or WebSocket without waiting for socket I/O.
+     *
+     * @param message application request to encode
+     * @return whether the transport accepted the request locally
+     */
+    boolean sendReliable(DataMap message);
 
-  /**
-   * Registers the optional UDP channel after TCP login succeeds (no-op on Web).
-   */
-  void enableUdp(String host, int udpPort, String playerName, String udpToken);
+    /**
+     * Dispatches SDK events on the calling render thread without blocking for network I/O.
+     *
+     * @param maximumEvents maximum transport events to process during this frame
+     */
+    default void update(int maximumEvents) {
+        // Browser transport callbacks already run on the browser event thread.
+    }
 
-  /** Returns the default server port for this platform (8032 Desktop TCP, 8033 Web WS). */
-  int getDefaultPort();
+    /**
+     * Registers the optional UDP channel after TCP login succeeds (no-op on Web).
+     */
+    void enableUdp(String host, int udpPort, String playerName, String udpToken);
 
-  /** Returns a short transport badge label (e.g. {@code "TCP+UDP"} or {@code "WebSocket"}). */
-  String getTransportLabel();
+    /**
+     * Returns the default server port for this platform (8032 Desktop TCP, 8033 Web WS).
+     */
+    int getDefaultPort();
 
-  /** Cleanly closes all sockets/channels and background threads. */
-  void disconnect();
+    /**
+     * Returns a short transport badge label (e.g. {@code "TCP+UDP"} or {@code "WebSocket"}).
+     */
+    String getTransportLabel();
+
+    /**
+     * Cleanly closes all sockets/channels and background threads.
+     */
+    void disconnect();
 }
